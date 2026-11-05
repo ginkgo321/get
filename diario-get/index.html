@@ -165,6 +165,7 @@ input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
 .c-rose{--gc:var(--rose)}.c-lav{--gc:var(--lav)}.c-sand{--gc:var(--sand)}.c-teal{--gc:var(--teal)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
 .chip{border:1px dashed var(--accent);color:var(--accent);background:transparent;border-radius:999px;padding:6px 12px;font-size:14.5px;cursor:pointer;min-height:38px}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-style:solid}
 .ilab{font-weight:650;margin:18px 0 8px}
 .opts{display:flex;gap:6px;flex-wrap:wrap}
 .opt{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);cursor:pointer;font-weight:650;font-size:18px;padding:0;touch-action:manipulation}
@@ -1203,7 +1204,12 @@ function fmtISO(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,
 function dd(d){return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function nl(s){return esc(s).replace(/\n/g,"<br>");}
-function byDate(a,b){return (a.data||"").localeCompare(b.data||"")||(a.t||0)-(b.t||0);}
+var FASCE={m:"Mattina",p:"Pomeriggio",s:"Sera",n:"Notte"};
+/* Momento della giornata di una crisi: fascia (m/p/s/n), ora di inizio e ora di fine, tutti facoltativi.
+   La fine ha senso soprattutto per le crisi agite, che hanno un termine chiaro. */
+function oraTxt(c){var o=(c.ora||"").trim(),f=(c.oraF||"").trim();return o?(f?o+"–"+f:o):"";}
+function whenTxt(c){var p=[];if(FASCE[c.fascia])p.push(FASCE[c.fascia].toLowerCase());var o=oraTxt(c);if(o)p.push(o);return p.join(", ");}
+function byDate(a,b){return (a.data||"").localeCompare(b.data||"")||(a.ora||"").localeCompare(b.ora||"")||(a.t||0)-(b.t||0);}
 
 /* ---------- Elenco ---------- */
 function setupSub(){var p=[];if(S.nome)p.push(S.nome);var d=parseD(S.inizio);if(d)p.push("dal "+dd(d));return p.length?"· "+esc(p.join(" · ")):"· da compilare";}
@@ -1223,7 +1229,7 @@ function renderList(){
     var d=parseD(c.data), m=missing(c), t=TIPI[c.tipo];
     h+='<a class="citem" href="#crisi/'+c.id+'/'+(m.length?1:9)+'"><span class="when">'+(d?GG[d.getDay()]+'<b>'+d.getDate()+'</b>'+MESI[d.getMonth()].slice(0,3):'<b>?</b>')+'</span>'+
        '<span class="txt"><span class="badge '+(t?'b-'+c.tipo:'b-x')+'">'+(t?c.tipo+' · '+t.n:'Tipo da scegliere')+'</span>'+
-       '<span>'+(c.es?esc(c.es):'<i>Evento scatenante da scrivere</i>')+'</span>'+
+       (whenTxt(c)?'<span class="miss" style="color:var(--muted)">'+esc(whenTxt(c))+'</span>':'')+'<span>'+(c.es?esc(c.es):'<i>Evento scatenante da scrivere</i>')+'</span>'+
        (m.length?'<span class="miss">Da completare: '+m.join(", ")+'</span>':'')+'</span></a>';
   });
   h+='<p class="g-note">Hai dubbi su cosa scrivere? Nella Guida c’è il capitolo <a href="#guida/crisi/1">Capire la crisi</a>: i tipi di crisi, la catena dall’evento al comportamento, i fattori di vulnerabilità.</p>';
@@ -1252,7 +1258,12 @@ function stepHTML(c,i){
   switch(i){
   case 0:
     h+='<h2>Quando è successo?</h2><p class="hint">Una crisi ha un inizio e una fine: comincia con l’evento scatenante e finisce con il comportamento e le sue conseguenze più vicine.</p>'+
-       '<input type="date" data-f="data" value="'+esc(c.data)+'" aria-label="Data della crisi">';
+       '<input type="date" data-f="data" value="'+esc(c.data)+'" aria-label="Data della crisi">'+
+       '<p class="ilab" style="margin-top:16px">In che momento della giornata? <em style="font-weight:400;color:var(--muted)">facoltativo</em></p>'+
+       '<div class="chips" role="group" aria-label="Momento della giornata" style="margin-top:6px">'+Object.keys(FASCE).map(function(k){return '<button type="button" class="chip" data-fascia="'+k+'" aria-pressed="'+(c.fascia===k)+'">'+FASCE[k]+'</button>';}).join("")+'</div>'+
+       '<div class="grid2" style="margin-top:12px"><div class="field"><label for="w_ora">Ora di inizio <em style="font-weight:400;color:var(--muted)">facoltativo</em></label><input type="time" id="w_ora" data-f="ora" value="'+esc(c.ora)+'"></div>'+
+       '<div class="field"><label for="w_oraF">Ora di fine <em style="font-weight:400;color:var(--muted)">facoltativo</em></label><input type="time" id="w_oraF" data-f="oraF" value="'+esc(c.oraF)+'"></div></div>'+
+       '<p class="hint" style="margin-top:0">La fine di solito è chiara solo nelle crisi agite: se non la sai, lasciala vuota.</p>';
     break;
   case 1:
     h+='<h2>Che tipo di crisi è stata?</h2><p class="hint">Scegli quella che le somiglia di più. Se hai dubbi, scegline una: in gruppo si può sempre ridiscutere.</p>';
@@ -1307,7 +1318,7 @@ function summary(c){
   function row(lab,val,step){return '<tr><th>'+lab+'</th><td>'+(val?val:'<span class="no">non scritto</span>')+' <a href="#crisi/'+c.id+'/'+step+'">modifica</a></td></tr>';}
   var fv=(c.fv||[]).map(function(k){for(var i=0;i<FV.length;i++)if(FV[i][0]===k)return FV[i][1]+(k==="A"&&c.fva?" ("+esc(c.fva)+")":"");return k;}).join(", ");
   return '<table class="sum">'+
-    row("Quando",d?GGL[d.getDay()]+" "+d.getDate()+" "+MESI[d.getMonth()]:"",1)+
+    row("Quando",d?GGL[d.getDay()]+" "+d.getDate()+" "+MESI[d.getMonth()]+(whenTxt(c)?", "+esc(whenTxt(c)):""):"",1)+
     row("Tipo",t?c.tipo+" · "+t.n:"",2)+
     row("ES · Evento scatenante",nl(c.es),3)+
     row("IE · Interpretazione",nl(c.ie),4)+
@@ -1330,7 +1341,7 @@ function renderWizard(c,i){
   setBrand("Scheda Crisi",d?GGL[d.getDay()]+" "+d.getDate()+" "+MESI[d.getMonth()]:"nuova crisi");
 }
 function newCrisis(){
-  var c={id:newId(),t:Date.now(),u:Date.now(),data:fmtISO(new Date()),tipo:"",es:"",ie:"",c:"",ep:"",ip:null,ed:"",dp:null,fv:[],fva:""};
+  var c={id:newId(),t:Date.now(),u:Date.now(),data:fmtISO(new Date()),fascia:"",ora:"",oraF:"",tipo:"",es:"",ie:"",c:"",ep:"",ip:null,ed:"",dp:null,fv:[],fva:""};
   S.crisi.push(c); saveNow(); return c;
 }
 /* Una scheda aperta e lasciata vuota non resta nell'elenco */
@@ -1356,6 +1367,11 @@ document.addEventListener("click",function(ev){
   if((b=ev.target.closest("[data-tipo]"))&&c){
     c.tipo=c.tipo===b.dataset.tipo?"":b.dataset.tipo; touch(c);
     document.querySelectorAll("[data-tipo]").forEach(function(x){x.setAttribute("aria-pressed",String(x.dataset.tipo===c.tipo));});
+    return;
+  }
+  if((b=ev.target.closest("[data-fascia]"))&&c){
+    c.fascia=c.fascia===b.dataset.fascia?"":b.dataset.fascia; touch(c);
+    document.querySelectorAll("[data-fascia]").forEach(function(x){x.setAttribute("aria-pressed",String(x.dataset.fascia===c.fascia));});
     return;
   }
   if((b=ev.target.closest("[data-int]"))&&c){
@@ -1771,7 +1787,7 @@ function roCrisis(c){
   var d=parseD(c.data), t=TIPI[c.tipo];
   var fv=(c.fv||[]).map(function(k){for(var i=0;i<FV.length;i++)if(FV[i][0]===k)return FV[i][1]+(k==="A"&&c.fva?" ("+esc(c.fva)+")":"");return k;}).join(", ");
   function r(l,v){return v?'<div class="lb">'+l+'</div><p>'+v+'</p>':"";}
-  return '<div class="card pad ro"><span class="badge '+(t?'b-'+c.tipo:'b-x')+'">'+(t?c.tipo+' · '+t.n:'Tipo non scelto')+'</span> <b>'+(d?GGL[d.getDay()]+" "+d.getDate()+" "+MESI[d.getMonth()]:"")+'</b>'+
+  return '<div class="card pad ro"><span class="badge '+(t?'b-'+c.tipo:'b-x')+'">'+(t?c.tipo+' · '+t.n:'Tipo non scelto')+'</span> <b>'+(d?GGL[d.getDay()]+" "+d.getDate()+" "+MESI[d.getMonth()]:"")+(whenTxt(c)?", "+esc(whenTxt(c)):"")+'</b>'+
     r("Evento scatenante",nl(c.es))+r("Interpretazione",nl(c.ie))+r("Comportamento",nl(c.c))+
     r("Emozione prima",c.ep?esc(c.ep)+(c.ip!=null?" · "+c.ip+"/5":""):"")+r("Emozione dopo",c.ed?esc(c.ed)+(c.dp!=null?" · "+c.dp+"/5":""):"")+r("Fattori di vulnerabilità",fv)+'</div>';
 }
@@ -1869,7 +1885,7 @@ function cell(v,lim){v=(v||"").trim();return '<td class="'+(v.length>lim?'sm':''
 function crisisRow(c,first,dayCell,last){
   var fv=(c.fv||[]).map(function(k){return k==="A"&&c.fva?"A ("+esc(c.fva)+")":k;}).join(", ");
   var bg=colorPrint&&PCOL[c.tipo]?' style="background:'+PCOL[c.tipo]+'"':'';
-  return '<tr'+(last?' class="day-end"':'')+'>'+(first?dayCell:'')+'<td class="c"'+bg+'>'+esc(c.tipo||"")+'</td>'+
+  return '<tr'+(last?' class="day-end"':'')+'>'+(first?dayCell:'')+'<td class="c"'+bg+'>'+esc(c.tipo||"")+(whenTxt(c)?'<br><span style="font-size:7pt;font-weight:400">'+(c.ora?esc(c.ora)+(c.oraF?'<br>'+esc(c.oraF):''):esc(FASCE[c.fascia].slice(0,3)))+'</span>':'')+'</td>'+
     cell(c.es,140)+cell(c.ie,140)+cell(c.c,140)+cell(c.ep,40)+'<td class="c">'+(c.ip!=null?c.ip:"")+'</td>'+cell(c.ed,40)+'<td class="c">'+(c.dp!=null?c.dp:"")+'</td><td>'+fv+'</td></tr>';
 }
 function dateTd(d,span){return '<td class="dt" rowspan="'+span+'">'+(d?GG[d.getDay()]+'<small>'+dd(d)+'</small>':'<small>&nbsp;</small>')+'</td>';}
