@@ -645,6 +645,14 @@ details.more-n summary{cursor:pointer;color:var(--accent);font-size:14px;margin-
   body>#print{display:block!important}
   #print .page{margin:0;min-height:0}
 }
+
+/* avviso «nuovo indirizzo» / «hai già usato Diario GET?» (script in fondo alla pagina) */
+.avviso-nuovo{background:var(--surface2);border-bottom:1px solid var(--line)}
+.avviso-nuovo .wrap{padding-top:12px;padding-bottom:12px}
+.avviso-nuovo .avviso-titolo{margin:0;font-weight:700}
+.avviso-nuovo .avviso-testo{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:1.45}
+.avviso-nuovo .avviso-azioni{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.avviso-nuovo a.tbtn{text-decoration:none;color:inherit}
 </style>
 </head>
 <body>
@@ -3817,6 +3825,43 @@ try{localStorage.setItem(SK+".test","1");localStorage.removeItem(SK+".test");}ca
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 DiaryCard.init({S:function(){return S;},save:function(){save();},setBrand:setBrand});
 route();
+})();
+</script>
+<script>
+/* Diario GET – avviso «nuovo indirizzo». Separato dalla logica dell'app: non legge né scrive i dati del diario
+   (chiave diarioget.v1). Usa solo le funzioni che l'app ha già: il Menu → «Esporta o carica i dati» e il file di caricamento.
+   Scrive una sola chiave, diarioget.avviso (la data in cui l'avviso è stato chiuso), che non fa parte dei dati esportati.
+   Identico nei due indirizzi: cambia solo la riga RUOLO. */
+(function(){
+"use strict";
+var RUOLO="vecchio";                                  // "vecchio" | "nuovo"
+var NUOVO="https://diario-get.150796.xyz/", VECCHIO="https://ginkgo321.github.io/get/diario-get/";
+var CH="diarioget.avviso", SK="diarioget.v1", GIORNI=14;
+function $(id){return document.getElementById(id);}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
+function chiuso(){try{var t=parseInt(localStorage.getItem(CH),10),ora=Date.now();return t>0&&t<=ora&&ora-t<GIORNI*864e5;}catch(e){return false;}}
+function haDati(){try{return localStorage.getItem(SK)!==null;}catch(e){return false;}}
+var top=document.querySelector("header.top");
+if(!top||chiuso()) return;
+if(RUOLO==="nuovo"&&haDati()) return;
+var vecchio=RUOLO==="vecchio";
+var box=el("section","avviso-nuovo"), w=el("div","wrap");
+box.setAttribute("aria-label",vecchio?"Nuovo indirizzo di Diario GET":"Dati da un altro indirizzo");
+w.appendChild(el("p","avviso-titolo",vecchio?"Diario GET ha un nuovo indirizzo":"Hai già usato Diario GET?"));
+w.appendChild(el("p","avviso-testo",vecchio
+  ?"Puoi portare con te i tuoi dati quando vuoi: apri il Menu, scegli «Esporta o carica i dati» e poi «Invia i dati». Qui i tuoi dati restano al sicuro."
+  :"Se la usavi a un altro indirizzo, porta qui i tuoi dati: apri la versione precedente, scegli Menu → «Esporta o carica i dati» → «Invia i dati». Poi qui scegli «Carica i dati»."));
+var az=el("div","avviso-azioni");
+var primo=el("button","tbtn primary",vecchio?"Esporta i miei dati":"Carica i dati da un file"); primo.type="button";
+var link=el("a","tbtn",vecchio?"Apri il nuovo indirizzo":"Apri la versione precedente"); link.href=vecchio?NUOVO:VECCHIO;
+var dopo=el("button","tbtn","Non adesso"); dopo.type="button";
+az.appendChild(primo); az.appendChild(link); az.appendChild(dopo); w.appendChild(az); box.appendChild(w);
+top.parentNode.insertBefore(box,top.nextSibling);
+primo.addEventListener("click",function(){
+  if(vecchio){var m=$("btnMenu"); if(m){m.click(); var t=$("m_tr"); if(t) t.click();}}   // apre «Esporta o carica i dati»
+  else{var f=$("fileIn"); if(f){f.value=""; f.click();}}                                    // apre la scelta del file
+});
+dopo.addEventListener("click",function(){try{localStorage.setItem(CH,String(Date.now()));}catch(e){} box.remove();});
 })();
 </script>
 </body>
